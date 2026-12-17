@@ -65,7 +65,9 @@ function scoreAnswer(q, value, elapsed, limit) {
       accuracy = Array.isArray(value) && haversineKm(value, q.answer) <= q.radiusKm ? 1 : 0; break;
     case 'slider': {
       const err = Math.abs(Number(value) - q.answer);
-      accuracy = err === 0 ? 1 : Math.max(0, 1 - err / q.tolerance);
+      // Halves for every `halfPointsAt` you are off: close = lots of points, far = tapers towards 0.
+      accuracy = Math.pow(0.5, err / q.halfPointsAt);
+      if (accuracy < 0.02) accuracy = 0;
       break;
     }
   }

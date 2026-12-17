@@ -7,7 +7,8 @@
  *   quiz       – flerval, 2–4 alternativ. answer = index (0 = första).
  *   truefalse  – Sant/Falskt. answer = true eller false.
  *   slider     – gissa ett tal. Ju närmare desto fler poäng.
- *                tolerance = hur långt ifrån man kan vara och ändå få några poäng.
+ *                halfPointsAt = hur långt fel man kan vara och ändå få halva poängen.
+ *                Poängen halveras igen för varje sådant steg (avtagande ju längre ifrån).
  *                unit: 'time' visar värdet som HH:MM (värdet räknas i minuter).
  *   order      – sätt i rätt ordning. Skriv items i RÄTT ordning, de blandas automatiskt.
  *   map        – sätt en nål på en karta. answer = [lat, lng], radiusKm = hur nära man måste vara.
@@ -30,7 +31,7 @@ window.QUIZ = {
       unit: 'time',
       min: 0, max: 1439, step: 1, bigStep: 30,
       answer: 15 * 60 + 57,   // 15:57
-      tolerance: 180,         // 3 timmar fel = 0 poäng
+      halfPointsAt: 60,       // 1 timme fel = halva poängen, 2 h = en fjärdedel …
       time: 30,
     },
     {
@@ -62,14 +63,14 @@ window.QUIZ = {
       unit: 'gram',
       min: 0, max: 7000, step: 10, bigStep: 100,
       answer: 3130,
-      tolerance: 1500,
+      halfPointsAt: 500,      // 500 g fel = halva poängen, 1000 g = en fjärdedel …
       time: 30,
     },
     {
       type: 'order',
       text: 'Vilken ordning har Jacobs namn i passet?',
       emoji: '🛂',
-      items: ['Natanael', 'Werlinder', 'Jacob', 'Adam'], // RÄTT ordning
+      items: ['Jacob', 'Adam', 'Natanael', 'Werlinder'], // RÄTT ordning
       time: 40,
     },
     {
@@ -90,7 +91,7 @@ window.QUIZ = {
     {
       type: 'quiz',
       text: 'Vad tyckte Jacob var riktigt kul som liten?',
-      emoji: '🧩',
+      emoji: '🧸',
       options: ['Rita', 'Lego', 'Städa', 'Pussel'],
       answer: 3,
       time: 20,
