@@ -197,7 +197,7 @@ window.QUIZ = {
     },
     {
       type: "quiz",
-      text: "Vilket citat kommer från Jacob?",
+      text: "Vilket citat kommer INTE från Jacob?",
       emoji: "🐱",
       options: [
         "Säg alla dina hemligheter.",
@@ -205,8 +205,8 @@ window.QUIZ = {
         "Pippi mega-suger!",
         "Du är för tjock för att komma upp i kojan.",
       ],
-      answer: 3,
-      explanation: "Han var typ 5 år när han sa det. 🏚️",
+      answer: 0,
+      explanation: "Jacob var typ 5 år när han sa ”Du är för tjock för att komma upp i kojan”. 🏚️",
       time: 30,
     },
     {
