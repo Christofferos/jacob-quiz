@@ -105,7 +105,8 @@
   function broadcast(fn) { for (const t of S.teams.values()) send(t, typeof fn === 'function' ? fn(t) : fn); }
 
   function questionMsg() {
-    return { t: 'question', q: S.qi, total: Q.length, remaining: Math.max(0, S.endsAt - Date.now()), data: publicQuestion(Q[S.qi], S.orderShuffle) };
+    const pos = questionPos(Q, S.qi);
+    return { t: 'question', q: S.qi, label: pos.practice ? 'Test' : pos.num + '/' + pos.total, remaining: Math.max(0, S.endsAt - Date.now()), data: publicQuestion(Q[S.qi], S.orderShuffle) };
   }
 
   function ranking() { return [...S.teams.values()].sort((a, b) => b.score - a.score); }
@@ -113,7 +114,7 @@
 
   function revealMsg(team) {
     const a = team.answers[S.qi];
-    return { t: 'reveal', q: S.qi, answered: !!a, correct: a ? a.correct : false, points: a ? a.points : 0, score: team.score, rank: rankOf(team), of: S.teams.size, answerText: answerText(Q[S.qi]) };
+    return { t: 'reveal', q: S.qi, answered: !!a, correct: a ? a.correct : false, points: a ? a.points : 0, score: team.score, rank: rankOf(team), of: S.teams.size, answerText: answerText(Q[S.qi]), explanation: Q[S.qi].explanation, practice: !!Q[S.qi].practice };
   }
   function finalMsg(team) { return { t: 'end', score: team.score, rank: rankOf(team), of: S.teams.size }; }
 
@@ -150,7 +151,7 @@
     before.forEach((t, k) => t.prevRank = k + 1);
     for (const t of S.teams.values()) {
       const a = t.answers[S.qi];
-      t.lastPoints = a ? a.points : 0;
+      t.lastPoints = a && !Q[S.qi].practice ? a.points : 0;
       t.score += t.lastPoints;
     }
     S.phase = 'reveal';
@@ -162,8 +163,8 @@
   function next() {
     if (S.phase === 'lobby') startQuestion(0);
     else if (S.phase === 'question') reveal();
-    else if (S.phase === 'reveal') { S.phase = 'scoreboard'; save(); render(); }
-    else if (S.phase === 'scoreboard') {
+    else if (S.phase === 'reveal' && !Q[S.qi].practice) { S.phase = 'scoreboard'; save(); render(); }
+    else if (S.phase === 'reveal' || S.phase === 'scoreboard') {
       if (S.qi + 1 < Q.length) startQuestion(S.qi + 1);
       else { S.phase = 'final'; broadcast(t => finalMsg(t)); save(); render(); }
     }
@@ -227,20 +228,24 @@
   }
 
   function mediaHtml(q) {
+    if (q.images) return imageGridHtml(q);
     if (q.image) return `<img class="q-image" src="${esc(q.image)}" alt="">`;
     return `<div class="q-emoji">${q.emoji || '❓'}</div>`;
   }
 
   function header(q) {
-    return `<div class="q-header"><span class="q-num">Fråga ${S.qi + 1} / ${Q.length}</span><h1>${esc(q.text)}</h1></div>`;
+    const pos = questionPos(Q, S.qi);
+    const num = pos.practice ? '🧪 Testfråga – poängen räknas inte' : `Fråga ${pos.num} / ${pos.total}`;
+    return `<div class="q-header"><span class="q-num">${num}</span><h1>${esc(q.text)}</h1></div>`;
   }
 
   function renderQuestion() {
     const q = Q[S.qi];
     let bottom = '';
-    if (q.type === 'quiz') bottom = `<div class="answers">${q.options.map((o, k) => `<div class="answer c${k}"><span class="shape">${SHAPES[k]}</span>${esc(o)}</div>`).join('')}</div>`;
+    if (q.type === 'quiz' && q.images) bottom = `<p class="hint">Sätt en nål på rätt bild i mobilen 📍</p>`;
+    else if (q.type === 'quiz') bottom = `<div class="answers">${q.options.map((o, k) => `<div class="answer c${k}"><span class="shape">${SHAPES[k]}</span>${esc(o)}</div>`).join('')}</div>`;
     if (q.type === 'truefalse') bottom = `<div class="answers two"><div class="answer c1"><span class="shape">${SHAPES[1]}</span>Sant</div><div class="answer c0"><span class="shape">${SHAPES[0]}</span>Falskt</div></div>`;
-    if (q.type === 'slider') bottom = `<div class="card slider-host"><span>${esc(fmtValue(q, q.min))}</span><div class="slider-track"></div><span>${esc(fmtValue(q, q.max))}</span><p>Dra reglaget i mobilen!</p></div>`;
+    if (q.type === 'slider') bottom = `<div class="card slider-host"><span>${esc(fmtValue(q, q.min))}</span><div class="slider-track"></div><span>${esc(fmtValue(q, q.max))}</span><p>Dra reglaget i mobilen!${q.practice ? ' Ju närmare rätt svar, desto fler poäng – och snabbt svar ger mer.' : ''}</p></div>`;
     if (q.type === 'order') bottom = `<div class="answers">${S.orderShuffle.map((i, k) => `<div class="answer c${k}"><span class="shape">${SHAPES[k]}</span>${esc(q.items[i])}</div>`).join('')}</div><p class="hint">Sätt alternativen i rätt ordning i mobilen</p>`;
     if (q.type === 'map') bottom = `<p class="hint">Sätt en nål på kartan i mobilen 📍</p>`;
 
@@ -249,7 +254,7 @@
         ${header(q)}
         <div class="q-middle">
           <div class="side"><div id="timer" class="timer">${S.limit}</div></div>
-          <div class="media">${q.type === 'map' ? '<div id="map" class="map"></div>' : mediaHtml(q)}</div>
+          <div class="media ${q.images ? 'wide' : ''}">${q.type === 'map' ? '<div id="map" class="map"></div>' : mediaHtml(q)}</div>
           <div class="side"><div class="answered"><span id="answer-count">0</span><small>av <span id="team-count">${S.teams.size}</span> svar</small></div>
             <button class="btn btn-light" id="next">Hoppa över ⏭</button></div>
         </div>
@@ -267,8 +272,17 @@
     const answers = teams.map(t => ({ t, a: t.answers[S.qi] }));
     let body = '';
 
-    if (q.type === 'quiz' || q.type === 'truefalse') {
-      const opts = q.type === 'quiz' ? q.options : ['Sant', 'Falskt'];
+    if (q.type === 'quiz' && q.images) {
+      // Each picture carries the pins of the teams that chose it.
+      body = `
+        <div class="q-middle"><div class="media wide">${imageGridHtml(q, k => ({
+          cls: k === q.answer ? 'correct' : 'wrong',
+          extra: (k === q.answer ? '<span class="tick">✔</span>' : '') + `<div class="pins">${answers.filter(x => x.a && x.a.value === k)
+            .map(x => `<span class="chip" style="background:${x.t.color}">📍 ${esc(x.t.name)}</span>`).join('')}</div>`,
+        }))}</div></div>
+        ${whoList(answers, x => x.a && x.a.value === q.answer, 'Rätt svar')}`;
+    } else if (q.type === 'quiz' || q.type === 'truefalse') {
+      const opts = q.type === 'quiz' ? optionLabels(q) : ['Sant', 'Falskt'];
       const colors = q.type === 'quiz' ? [0, 1, 2, 3] : [1, 0];
       const correctIdx = q.type === 'quiz' ? q.answer : (q.answer ? 0 : 1);
       const val = k => q.type === 'quiz' ? k : (k === 0);
@@ -288,6 +302,7 @@
       const sorted = answers.filter(x => x.a).sort((p, r) => Math.abs(p.a.value - q.answer) - Math.abs(r.a.value - q.answer));
       body = `
         <div class="card big-answer"><small>Rätt svar</small><div>${esc(fmtValue(q, q.answer))}</div></div>
+        ${q.practice ? `<p class="hint">Ju närmare, desto fler poäng. Den här gången räknas de inte – nu kör vi på riktigt!</p>` : ''}
         <div class="card guess-list">${sorted.length ? sorted.map(x => `
           <div class="guess"><span class="dot" style="background:${x.t.color}"></span><b>${esc(x.t.name)}</b>
             <span>${esc(fmtValue(q, x.a.value))}</span><span class="pts">+${x.a.points}</span></div>`).join('') : '<p class="muted">Ingen svarade 🙈</p>'}
@@ -310,7 +325,8 @@
       <div class="q-screen reveal">
         ${header(q)}
         ${body}
-        <div class="host-actions"><button class="btn btn-primary" id="next">Poängställning ▶</button></div>
+        ${q.explanation ? `<div class="card explain">💡 ${esc(q.explanation)}</div>` : ''}
+        <div class="host-actions"><button class="btn btn-primary" id="next">${q.practice ? 'Starta quizet ▶' : 'Poängställning ▶'}</button></div>
       </div>`;
     document.getElementById('next').onclick = next;
 
@@ -379,7 +395,7 @@
     app.innerHTML = `
       <div class="center-screen"><div class="card big-card">
         <h2>Det finns ett pågående quiz</h2>
-        <p>Rum <b>${esc(saved.code)}</b> · ${saved.teams.length} lag · ${saved.phase === 'final' ? 'avslutat' : saved.phase === 'lobby' ? 'i lobbyn' : 'fråga ' + (saved.qi + 1)}</p>
+        <p>Rum <b>${esc(saved.code)}</b> · ${saved.teams.length} lag · ${saved.phase === 'final' ? 'avslutat' : saved.phase === 'lobby' ? 'i lobbyn' : (questionPos(Q, saved.qi).practice ? 'testfrågan' : 'fråga ' + questionPos(Q, saved.qi).num)}</p>
         <div class="row-buttons">
           <button class="btn btn-primary" id="resume">Fortsätt där vi var</button>
           <button class="btn btn-light" id="fresh">Starta nytt quiz</button>

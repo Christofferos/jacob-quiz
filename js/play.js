@@ -57,7 +57,7 @@
       case 'lobby':
         renderStatus('Ni är med! 🎉', 'Titta på storskärmen – quizet startar snart.'); break;
       case 'question':
-        P.qi = msg.q; P.q = msg.data; P.total = msg.total; P.endsAt = Date.now() + msg.remaining;
+        P.qi = msg.q; P.q = msg.data; P.label = msg.label; P.endsAt = Date.now() + msg.remaining;
         renderQuestion(); break;
       case 'answered':
         renderStatus('Svar skickat! 🤞', 'Väntar på de andra lagen…'); break;
@@ -73,7 +73,7 @@
 
   function topbar() {
     return `<div class="p-top"><span class="p-team">${esc(P.name)}</span>
-      ${P.q && P.qi >= 0 ? `<span>${P.qi + 1}/${P.total}</span>` : ''}
+      ${P.label ? `<span>${esc(P.label)}</span>` : ''}
       <span id="p-timer" class="p-timer"></span><span class="p-score">${P.score} p</span></div>`;
   }
 
@@ -117,7 +117,9 @@
   function renderQuestion() {
     const q = P.q;
     let body = '';
-    if (q.type === 'quiz') body = `<div class="p-answers">${q.options.map((o, k) => `<button class="answer c${k}" data-v="${k}"><span class="shape">${SHAPES[k]}</span>${esc(o)}</button>`).join('')}</div>`;
+    if (q.type === 'quiz' && q.images) body = `${imageGridHtml(q, () => ({ tag: 'button' }))}
+        <div class="row-buttons"><button class="btn btn-primary btn-big" id="send" disabled>Tryck på en bild för att sätta nålen</button></div>`;
+    else if (q.type === 'quiz') body = `<div class="p-answers">${q.options.map((o, k) => `<button class="answer c${k}" data-v="${k}"><span class="shape">${SHAPES[k]}</span>${esc(o)}</button>`).join('')}</div>`;
     if (q.type === 'truefalse') body = `<div class="p-answers"><button class="answer c1" data-v="1"><span class="shape">${SHAPES[1]}</span>Sant</button><button class="answer c0" data-v="0"><span class="shape">${SHAPES[0]}</span>Falskt</button></div>`;
     if (q.type === 'slider') body = sliderHtml(q);
     if (q.type === 'order') body = `<div class="order-picked" id="picked"></div><div class="p-answers" id="pool"></div>
@@ -127,7 +129,8 @@
     show(`${topbar()}<div class="p-screen"><h2 class="p-question">${esc(q.text)}</h2>${body}</div>`);
     startTimer();
 
-    if (q.type === 'quiz') app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => sendAnswer(Number(b.dataset.v)));
+    if (q.type === 'quiz' && q.images) wirePick();
+    else if (q.type === 'quiz') app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => sendAnswer(Number(b.dataset.v)));
     if (q.type === 'truefalse') app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => sendAnswer(b.dataset.v === '1'));
     if (q.type === 'slider') wireSlider(q);
     if (q.type === 'order') wireOrder(q);
@@ -189,6 +192,21 @@
     btn.onclick = () => pos && sendAnswer(pos);
   }
 
+  /** Picture question: tapping a picture drops the team's pin where you tapped. */
+  function wirePick() {
+    let choice = null;
+    const btn = document.getElementById('send');
+    app.querySelectorAll('.pick').forEach(tile => tile.onclick = e => {
+      app.querySelectorAll('.pick-pin').forEach(p => p.remove());
+      app.querySelectorAll('.pick').forEach(t => t.classList.toggle('picked', t === tile));
+      const r = tile.getBoundingClientRect();
+      tile.insertAdjacentHTML('beforeend', `<span class="pick-pin" style="left:${e.clientX - r.left}px;top:${e.clientY - r.top}px"><span class="pin" style="background:${P.color}"></span></span>`);
+      choice = Number(tile.dataset.v);
+      btn.disabled = false; btn.textContent = 'Skicka svar 📍';
+    });
+    btn.onclick = () => choice !== null && sendAnswer(choice);
+  }
+
   function renderReveal(m) {
     const good = m.correct;
     const partial = !good && m.points > 0;
@@ -197,7 +215,8 @@
       <h1>${good ? 'Rätt!' : partial ? 'Nära!' : m.answered ? 'Fel' : 'Inget svar'}</h1>
       <div class="points">+${m.points}</div>
       <p>Rätt svar: <b>${esc(m.answerText)}</b></p>
-      <p>Ni ligger på plats <b>${m.rank}</b> av ${m.of}</p>
+      ${m.explanation ? `<p class="explain-text">💡 ${esc(m.explanation)}</p>` : ''}
+      ${m.practice ? '<p>🧪 Testfråga – poängen räknas inte. Ju närmare, desto fler poäng!</p>' : `<p>Ni ligger på plats <b>${m.rank}</b> av ${m.of}</p>`}
     </div>`);
     if (good) confetti(2000);
   }

@@ -3,7 +3,7 @@
 A Kahoot-style party quiz. A big screen (TV/laptop) runs the game, and each team answers on a phone by scanning a QR code.
 It's plain HTML/JS with no build step and no server of its own, so it runs on **GitHub Pages**.
 
-Question types: multiple choice, true/false, slider (time/weight), put-in-order, and pin-on-a-map.
+Question types: multiple choice (with text or pictures), true/false, slider (time/weight), put-in-order, and pin-on-a-map. On a picture question, teams drop a pin on the photo they pick.
 
 ## How it works
 
@@ -16,6 +16,7 @@ Question types: multiple choice, true/false, slider (time/weight), put-in-order,
 ## Edit the questions
 
 Everything lives in [`js/questions.js`](js/questions.js). The comments at the top explain each type.
+The first question is a practice slider question (`practice: true`) so everyone learns how slider questions work. Its points are shown but don't count, and it's left out of the question numbering. Remove it or add more the same way.
 To use your own photos (photos of Jacob are more fun than emoji!), put them in `assets/` and add for example `image: 'assets/baby.jpg'` to a question.
 
 ## Deploy to GitHub Pages

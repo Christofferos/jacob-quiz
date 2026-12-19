@@ -33,16 +33,38 @@ function shuffle(arr) {
   return a;
 }
 
+/** Labels for a quiz question's options. Picture options may leave them out and get "Bild 1 ▲" etc. */
+function optionLabels(q) {
+  return q.options || q.images.map((_, k) => `Bild ${k + 1} ${SHAPES[k]}`);
+}
+
+/**
+ * Picture options for a quiz question: one tile per image, marked with its answer shape.
+ * tile(k) may return { tag, cls, extra } to change the element, add classes or add HTML inside.
+ */
+function imageGridHtml(q, tile = () => ({})) {
+  return `<div class="pick-grid n${q.images.length}" style="--n:${q.images.length}">${q.images.map((src, k) => {
+    const t = tile(k), tag = t.tag || 'div';
+    return `<${tag} class="pick c${k} ${t.cls || ''}" data-v="${k}"><img src="${esc(src)}" alt=""><span class="shape">${SHAPES[k]}</span>${t.extra || ''}</${tag}>`;
+  }).join('')}</div>`;
+}
+
 /** The text that describes the correct answer. */
 function answerText(q) {
   switch (q.type) {
-    case 'quiz': return q.options[q.answer];
+    case 'quiz': return optionLabels(q)[q.answer];
     case 'truefalse': return q.answer ? 'Sant' : 'Falskt';
     case 'slider': return fmtValue(q, q.answer);
     case 'order': return q.items.join(' → ');
     case 'map': return q.answerLabel || 'Se kartan';
   }
   return '';
+}
+
+/** Where question i sits among the real questions. Practice questions are not counted. */
+function questionPos(questions, i) {
+  const real = questions.filter(q => !q.practice);
+  return { practice: !!questions[i].practice, num: questions.slice(0, i + 1).filter(q => !q.practice).length, total: real.length };
 }
 
 /**
@@ -78,7 +100,7 @@ function scoreAnswer(q, value, elapsed, limit) {
 /** Strip the answer so phones can't peek. */
 function publicQuestion(q, orderShuffle) {
   const p = { type: q.type, text: q.text, emoji: q.emoji };
-  if (q.type === 'quiz') p.options = q.options;
+  if (q.type === 'quiz') Object.assign(p, { options: optionLabels(q), images: q.images });
   if (q.type === 'slider') Object.assign(p, { min: q.min, max: q.max, step: q.step || 1, bigStep: q.bigStep || 10, unit: q.unit });
   if (q.type === 'order') p.items = orderShuffle.map(i => ({ i, text: q.items[i] }));
   if (q.type === 'map') p.markers = q.markers || [];
