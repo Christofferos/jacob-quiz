@@ -7,6 +7,8 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* No double-tap zoom on phones; scrolling still works. (Leaflet maps keep their own zoom.) */
+html, body { touch-action: manipulation; }
 body {
   font-family: Montserrat, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: #222;
