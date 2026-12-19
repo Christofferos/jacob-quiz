@@ -144,6 +144,14 @@ window.QUIZ = {
     },
     {
       type: "quiz",
+      text: "Vilken var Jacobs favorit gossedjur som barn?",
+      emoji: "🧸",
+      options: ["Pingu", "Björne", "Nalle Puh", "Kalle Anka"],
+      answer: 0,
+      time: 30,
+    },
+    {
+      type: "quiz",
       text: "Vad har Jacob för unikt på sin taco?",
       emoji: "🌮",
       options: ["Ananas", "Banan", "Bacon", "Pommes"],
